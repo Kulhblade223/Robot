@@ -1,6 +1,8 @@
 package frc.robot;
 
 
+
+
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.wpilibj.TimedRobot;
@@ -8,13 +10,21 @@ import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj.XboxController;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 
-import edu.wpi.first.math.kinematics.SwerveDriveKinematics; 
+
+import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
+
 
 import frc.robot.Constants.DriveConstants;
+
 
 import com.ctre.phoenix6.hardware.Pigeon2;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
+
+
+
+
+
 
 
 
@@ -30,9 +40,12 @@ public class Robot extends TimedRobot
   private final MAXSwerveModule m_backLeft = new MAXSwerveModule(2, 7, 1, Math.PI);
   private final MAXSwerveModule m_backRight = new MAXSwerveModule(3, 5, 2, Math.PI / 2);
 
+
   // ========== Gyroscope ==========
   // Pigeon2 IMU mounted on CAN bus ID 0 for heading/rotation tracking
   private final Pigeon2 m_pigeon = new Pigeon2(0);
+
+
 
 
   // ========== Wheel Zeroing Constants ==========
@@ -46,13 +59,21 @@ public class Robot extends TimedRobot
 
 
 
+
+
+
+
+
+
   // ========== Input Devices ==========
   // Xbox controller on USB port 0 (for driver input)
   private final XboxController m_controller = new XboxController(0);
 
+
   // ========== Timers ==========
   // Timer for autonomous mode (not currently used)
   private final Timer m_timer = new Timer();
+
 
   // ========== Robot Initialization ==========
   // Called once when robot starts
@@ -61,6 +82,10 @@ public class Robot extends TimedRobot
     // Send controller info to SmartDashboard for monitoring
     SmartDashboard.putData("Xbox Controller", m_controller);
   }
+
+
+
+
 
 
 
@@ -78,6 +103,10 @@ public class Robot extends TimedRobot
 
 
 
+
+
+
+
   // ========== Autonomous Mode ==========
   // Autonomous initialization
   @Override
@@ -85,6 +114,10 @@ public class Robot extends TimedRobot
     // Start the autonomous timer
     m_timer.restart();
   }
+
+
+
+
 
 
 
@@ -98,12 +131,17 @@ public class Robot extends TimedRobot
 
 
 
+
+
+
+
   // ========== Teleoperated Mode ==========
   // Teleoperated initialization
   @Override
   public void teleopInit() {
     // No initialization needed - MAXSwerveModule handles everything
   }
+
 
   // ========== Teleoperated Driving ==========
   @Override
@@ -113,15 +151,18 @@ public class Robot extends TimedRobot
       m_pigeon.setYaw(0.0);
     }
 
+
     // Read joystick inputs with deadband (ignores small stick drift)
     double xInput = -MathUtil.applyDeadband(m_controller.getLeftY(), 0.08);   // Forward (+X)
     double yInput = -MathUtil.applyDeadband(m_controller.getLeftX(), 0.08);   // Left (+Y)
     double rotInput = -MathUtil.applyDeadband(m_controller.getRightX(), 0.1); // CCW rotation (+Omega)
 
+
     // Scale inputs to physical max velocities (m/s and rad/s)
     double xSpeed = xInput * DriveConstants.kMaxSpeedMetersPerSecond;
     double ySpeed = yInput * DriveConstants.kMaxSpeedMetersPerSecond;
     double rotSpeed = rotInput * DriveConstants.kMaxAngularSpeed;
+
 
     // Get robot heading from the Pigeon (CCW-positive), flip if gyro is mounted reversed
     Rotation2d heading = m_pigeon.getRotation2d();
@@ -129,16 +170,20 @@ public class Robot extends TimedRobot
       heading = heading.unaryMinus();
     }
 
+
     // Convert field-relative speeds to robot-relative ChassisSpeeds using the gyro heading
     ChassisSpeeds chassisSpeeds = ChassisSpeeds.fromFieldRelativeSpeeds(
         xSpeed, ySpeed, rotSpeed, heading);
+
 
     // Convert chassis speeds into an individual state (speed + angle) for each module
     // Order matches kDriveKinematics: FL, FR, BL, BR
     SwerveModuleState[] states = DriveConstants.kDriveKinematics.toSwerveModuleStates(chassisSpeeds);
 
+
     // If any wheel is asked to go faster than possible, scale all speeds down proportionally
     SwerveDriveKinematics.desaturateWheelSpeeds(states, DriveConstants.kMaxSpeedMetersPerSecond);
+
 
     // Send each desired state to its module
     m_frontLeft.setDesiredState(states[0]);
@@ -146,9 +191,14 @@ public class Robot extends TimedRobot
     m_backLeft.setDesiredState(states[2]);
     m_backRight.setDesiredState(states[3]);
 
+
     // Show heading on the dashboard for debugging
     SmartDashboard.putNumber("Gyro Heading (deg)", heading.getDegrees());
   }
+
+
+
+
 
 
 
@@ -161,25 +211,13 @@ public class Robot extends TimedRobot
 
 
 
+
+
+
+
   // Test periodic
   @Override
   public void testPeriodic() {}
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
