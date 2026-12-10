@@ -23,32 +23,32 @@ public final class Constants {
         new Translation2d(-kWheelBase / 2, -kTrackWidth / 2)  // Rear Right
     );
 
-    // 3. Angular Offsets of the Modules Relative to the Chassis (in radians)
-    // Used when calibrating modules with the REV alignment tool
-    public static final double kFrontLeftChassisAngularOffset = -Math.PI / 2;
+    // 3. Angular offsets (radians). Leave at 0 until the modules are calibrated.
+    // Nonzero offsets make an uncalibrated wheel hunt instead of settling.
+    public static final double kFrontLeftChassisAngularOffset = 0;
     public static final double kFrontRightChassisAngularOffset = 0;
-    public static final double kBackLeftChassisAngularOffset = Math.PI;
-    public static final double kBackRightChassisAngularOffset = Math.PI / 2;
+    public static final double kBackLeftChassisAngularOffset = 0;
+    public static final double kBackRightChassisAngularOffset = 0;
 
-    // 4. SPARK MAX / Flex CAN IDs
-    public static final int kFrontLeftDrivingCanId = 11;
-    public static final int kRearLeftDrivingCanId = 13;
-    public static final int kFrontRightDrivingCanId = 15;
-    public static final int kRearRightDrivingCanId = 17;
+    // 4. TalonFX CAN IDs. Order is front-left, front-right, rear-left, rear-right.
+    public static final int kFrontLeftDrivingCanId = 0;
+    public static final int kFrontRightDrivingCanId = 1;
+    public static final int kRearLeftDrivingCanId = 2;
+    public static final int kRearRightDrivingCanId = 3;
 
-    public static final int kFrontLeftTurningCanId = 10;
-    public static final int kRearLeftTurningCanId = 12;
-    public static final int kFrontRightTurningCanId = 14;
-    public static final int kRearRightTurningCanId = 16;
+    public static final int kFrontLeftTurningCanId = 4;
+    public static final int kFrontRightTurningCanId = 5;
+    public static final int kRearLeftTurningCanId = 6;
+    public static final int kRearRightTurningCanId = 7;
 
-    // 5. CANcoder absolute encoder CAN IDs
+    // 5. CANcoder IDs, one per module, matched to that module's steer motor.
     public static final int kFrontLeftCanCoderCanId = 0;
-    public static final int kFrontRightCanCoderCanId = 3;
-    public static final int kRearLeftCanCoderCanId = 1;
-    public static final int kRearRightCanCoderCanId = 2;
+    public static final int kFrontRightCanCoderCanId = 1;
+    public static final int kRearLeftCanCoderCanId = 2;
+    public static final int kRearRightCanCoderCanId = 3;
 
     // 6. Gyro CAN ID
-  public static final int kPigeonCanId = 0;
+    public static final int kPigeonCanId = 10;
 
     public static final boolean kGyroReversed = false;
   }

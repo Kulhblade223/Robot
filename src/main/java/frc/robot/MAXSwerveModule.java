@@ -1,171 +1,157 @@
-package frc.robot; // Change to "package frc.robot;" if placed directly in frc/robot
+package frc.robot;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.controls.PositionVoltage;
+import com.ctre.phoenix6.controls.VelocityVoltage;
 import com.ctre.phoenix6.hardware.CANcoder;
-import com.revrobotics.PersistMode;
-import com.revrobotics.RelativeEncoder;
-import com.revrobotics.ResetMode;
-import com.revrobotics.spark.ClosedLoopSlot;
-import com.revrobotics.spark.FeedbackSensor;
-import com.revrobotics.spark.SparkBase.ControlType;
-import com.revrobotics.spark.SparkClosedLoopController;
-import com.revrobotics.spark.SparkLowLevel.MotorType;
-import com.revrobotics.spark.SparkMax;
-import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
-import com.revrobotics.spark.config.SparkMaxConfig;
-
+import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.signals.NeutralModeValue;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.math.util.Units;
+import edu.wpi.first.wpilibj.DriverStation;
 
+/**
+ * Swerve module using TalonFX drive and steer motors and a CANcoder.
+ * CAN IDs 0-7 in the Driver Station log are not SPARK MAXes.
+ */
 public class MAXSwerveModule {
-  private final SparkMax m_drivingSpark;
-  private final SparkMax m_turningSpark;
-
-  private final RelativeEncoder m_drivingEncoder;
-  private final RelativeEncoder m_turningMotorEncoder;
-  private final CANcoder m_canCoder;
-
-  private final SparkClosedLoopController m_drivingClosedLoopController;
-  private final SparkClosedLoopController m_turningClosedLoopController;
-
-  private double m_chassisAngularOffset = 0;
-  private SwerveModuleState m_desiredState = new SwerveModuleState(0.0, new Rotation2d());
-
-  // Physical constants (Update these if using SDS MK4/MK4i instead of REV MAXSwerve)
   private static final int kDrivingMotorPinionTeeth = 14;
-  private static final double kWheelDiameterMeters = Units.inchesToMeters(3.0); // 4.0 for SDS MK4i
+  private static final double kWheelDiameterMeters = Units.inchesToMeters(3.0);
   private static final double kWheelCircumferenceMeters = kWheelDiameterMeters * Math.PI;
-  private static final double kDrivingMotorFreeSpeedRps = 5676.0 / 60.0;
+  private static final double kDrivingMotorFreeSpeedRps = 6000.0 / 60.0;
   private static final double kDrivingMotorReduction = (45.0 * 22.0) / (kDrivingMotorPinionTeeth * 15.0);
-  private static final double kDriveWheelFreeSpeedRps =
-      (kDrivingMotorFreeSpeedRps * kWheelCircumferenceMeters) / kDrivingMotorReduction;
-
-  // Steering gear ratio: 9424.0 / 203.0 (~46.42:1) for MAXSwerve, or 150.0 / 7.0 (~21.43:1) for SDS MK4i
   private static final double kTurningMotorReduction = 9424.0 / 203.0;
+
+  private final TalonFX m_drivingMotor;
+  private final TalonFX m_turningMotor;
+  private final CANcoder m_canCoder;
+  private final VelocityVoltage m_driveRequest = new VelocityVoltage(0).withSlot(0);
+  private final PositionVoltage m_steerRequest = new PositionVoltage(0).withSlot(0);
+  private double m_chassisAngularOffset;
+
+  public MAXSwerveModule(
+      int drivingCANId, int turningCANId, int cancoderCANId, double chassisAngularOffset) {
+    m_drivingMotor = new TalonFX(drivingCANId);
+    m_turningMotor = new TalonFX(turningCANId);
+    m_canCoder = new CANcoder(cancoderCANId);
+    m_chassisAngularOffset = chassisAngularOffset;
+
+    TalonFXConfiguration driveConfig = new TalonFXConfiguration();
+    driveConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
+    driveConfig.CurrentLimits.SupplyCurrentLimitEnable = true;
+    driveConfig.CurrentLimits.SupplyCurrentLimit = 40;
+    driveConfig.Feedback.SensorToMechanismRatio = kDrivingMotorReduction;
+    driveConfig.Slot0.kP = 0.2;
+    driveConfig.Slot0.kV = 12.0 / (kDrivingMotorFreeSpeedRps / kDrivingMotorReduction);
+    reportConfig(drivingCANId, m_drivingMotor.getConfigurator().apply(driveConfig));
+
+    TalonFXConfiguration steerConfig = new TalonFXConfiguration();
+    steerConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
+    steerConfig.CurrentLimits.SupplyCurrentLimitEnable = true;
+    steerConfig.CurrentLimits.SupplyCurrentLimit = 30;
+    steerConfig.Feedback.withRemoteCANcoder(m_canCoder);
+    steerConfig.Feedback.RotorToSensorRatio = kTurningMotorReduction;
+    steerConfig.Feedback.SensorToMechanismRatio = 1.0;
+    steerConfig.ClosedLoopGeneral.ContinuousWrap = true;
+    steerConfig.Slot0.kP = 12.0;
+    steerConfig.Slot0.kD = 0.1;
+    reportConfig(turningCANId, m_turningMotor.getConfigurator().apply(steerConfig));
+
+    m_drivingMotor.getPosition().setUpdateFrequency(50);
+    m_drivingMotor.getVelocity().setUpdateFrequency(50);
+    m_turningMotor.getPosition().setUpdateFrequency(50);
+    m_canCoder.getAbsolutePosition().setUpdateFrequency(50);
+    m_drivingMotor.optimizeBusUtilization();
+    m_turningMotor.optimizeBusUtilization();
+    m_canCoder.optimizeBusUtilization();
+  }
 
   private static double normalizeRadians0To2Pi(double radians) {
     double wrapped = radians % (2.0 * Math.PI);
     return wrapped < 0.0 ? wrapped + (2.0 * Math.PI) : wrapped;
   }
 
-  /**
-   * Constructs a SwerveModule using REV SPARK MAX controllers and a CTRE CANcoder.
-   */
-  public MAXSwerveModule(
-      int drivingCANId, int turningCANId, int cancoderCANId, double chassisAngularOffset) {
-    m_drivingSpark = new SparkMax(drivingCANId, MotorType.kBrushless);
-    m_turningSpark = new SparkMax(turningCANId, MotorType.kBrushless);
-    m_canCoder = new CANcoder(cancoderCANId);
-
-    m_drivingEncoder = m_drivingSpark.getEncoder();
-    m_turningMotorEncoder = m_turningSpark.getEncoder();
-
-    m_drivingClosedLoopController = m_drivingSpark.getClosedLoopController();
-    m_turningClosedLoopController = m_turningSpark.getClosedLoopController();
-
-    // 1. Configure Driving SPARK MAX
-    SparkMaxConfig drivingConfig = new SparkMaxConfig();
-    double drivingFactor = kWheelCircumferenceMeters / kDrivingMotorReduction;
-    double drivingVelocityFeedForward = 1.0 / kDriveWheelFreeSpeedRps;
-
-    drivingConfig
-        .idleMode(IdleMode.kBrake)
-        .smartCurrentLimit(50);
-    drivingConfig.encoder
-        .positionConversionFactor(drivingFactor) // meters
-        .velocityConversionFactor(drivingFactor / 60.0); // meters per second
-    drivingConfig.closedLoop
-        .feedbackSensor(FeedbackSensor.kPrimaryEncoder)
-        .pid(0.04, 0, 0)
-        .outputRange(-1, 1)
-        .feedForward.kV(drivingVelocityFeedForward);
-
-    m_drivingSpark.configure(
-        drivingConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
-
-    // 2. Configure Turning SPARK MAX (Using built-in motor encoder seeded by CANcoder)
-    SparkMaxConfig turningConfig = new SparkMaxConfig();
-    double turningFactor = (2.0 * Math.PI) / kTurningMotorReduction;
-
-    turningConfig
-        .idleMode(IdleMode.kBrake)
-        .smartCurrentLimit(20);
-    turningConfig.encoder
-        .positionConversionFactor(turningFactor) // radians
-        .velocityConversionFactor(turningFactor / 60.0); // radians per second
-    turningConfig.closedLoop
-        .feedbackSensor(FeedbackSensor.kPrimaryEncoder)
-        .pid(1.0, 0, 0)
-        .outputRange(-1, 1)
-        .positionWrappingEnabled(true)
-        .positionWrappingInputRange(0, 2.0 * Math.PI);
-
-    m_turningSpark.configure(
-        turningConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
-
-    m_chassisAngularOffset = chassisAngularOffset;
-
-    // Seed the SPARK MAX internal turning encoder with the CANcoder's absolute angle
-    resetToAbsolute();
-
-    m_desiredState.angle = getCanCoderAngle();
-    m_drivingEncoder.setPosition(0);
-  }
-
-  /** Reads the absolute angle from the CTRE CANcoder in radians. */
   public Rotation2d getCanCoderAngle() {
-    double rotations = m_canCoder.getAbsolutePosition().getValueAsDouble();
-    return Rotation2d.fromRadians(normalizeRadians0To2Pi(Rotation2d.fromRotations(rotations).getRadians()));
+    return Rotation2d.fromRotations(m_canCoder.getAbsolutePosition().getValueAsDouble());
   }
 
-  /** Syncs the turning motor's internal encoder with the CANcoder. */
   public void resetToAbsolute() {
-    m_turningMotorEncoder.setPosition(normalizeRadians0To2Pi(getCanCoderAngle().getRadians()));
+    // Steer closed loop is fused to the CANcoder, so the angle is already absolute.
   }
 
-  /** Public startup sync hook for robot init / mode transitions. */
   public void syncTurningEncoderToAbsolute() {
     resetToAbsolute();
   }
 
-  /** Returns the current state of the module. */
   public SwerveModuleState getState() {
-    return new SwerveModuleState(
-        m_drivingEncoder.getVelocity(),
-        getCanCoderAngle().minus(Rotation2d.fromRadians(m_chassisAngularOffset)));
+    return new SwerveModuleState(getDriveVelocityMetersPerSecond(), getModuleAngle());
   }
 
-  /** Returns the current position of the module. */
   public SwerveModulePosition getPosition() {
     return new SwerveModulePosition(
-        m_drivingEncoder.getPosition(),
-        getCanCoderAngle().minus(Rotation2d.fromRadians(m_chassisAngularOffset)));
+        m_drivingMotor.getPosition().getValueAsDouble() * kWheelCircumferenceMeters, getModuleAngle());
   }
 
-  /** Sets the desired state for the module. */
   public void setDesiredState(SwerveModuleState desiredState) {
-    // Apply chassis angular offset to the desired state
-    SwerveModuleState correctedDesiredState = new SwerveModuleState();
-    correctedDesiredState.speedMetersPerSecond = desiredState.speedMetersPerSecond;
-    correctedDesiredState.angle =
-        desiredState.angle.plus(Rotation2d.fromRadians(m_chassisAngularOffset));
-
-    // Optimize the reference state to avoid spinning further than 90 degrees
-    Rotation2d currentAngle = getCanCoderAngle();
-    correctedDesiredState.optimize(currentAngle);
-
-    // Command driving and turning SPARK MAX controllers toward their setpoints
-    m_drivingClosedLoopController.setReference(
-        correctedDesiredState.speedMetersPerSecond, ControlType.kVelocity, ClosedLoopSlot.kSlot0);
-    m_turningClosedLoopController.setReference(
-        correctedDesiredState.angle.getRadians(), ControlType.kPosition, ClosedLoopSlot.kSlot0);
-
-    m_desiredState = desiredState;
+    if (Math.abs(desiredState.speedMetersPerSecond) < 0.05) {
+      setWheelAngle(desiredState.angle);
+      return;
+    }
+    Rotation2d currentAngle = getModuleAngle();
+    desiredState.optimize(currentAngle);
+    double wheelRps = desiredState.speedMetersPerSecond / kWheelCircumferenceMeters;
+    m_drivingMotor.setControl(m_driveRequest.withVelocity(wheelRps));
+    commandSteer(desiredState.angle);
   }
 
-  /** Zeroes the driving encoder. */
+  /** Points the wheel at an absolute chassis angle without reversing direction. */
+  public void setWheelAngle(Rotation2d angle) {
+    m_drivingMotor.setControl(m_driveRequest.withVelocity(0));
+    commandSteer(angle);
+  }
+
+  private void commandSteer(Rotation2d moduleAngle) {
+    double steerRotations =
+        moduleAngle.plus(Rotation2d.fromRadians(m_chassisAngularOffset)).getRotations();
+    m_turningMotor.setControl(m_steerRequest.withPosition(steerRotations));
+  }
+
   public void resetEncoders() {
-    m_drivingEncoder.setPosition(0);
+    m_drivingMotor.setPosition(0);
+  }
+
+  public boolean isDrivingOk() {
+    return m_drivingMotor.getPosition().refresh().getStatus().isOK();
+  }
+
+  public boolean isTurningOk() {
+    return m_turningMotor.getPosition().refresh().getStatus().isOK();
+  }
+
+  public boolean isCanCoderOk() {
+    return m_canCoder.getAbsolutePosition().refresh().getStatus().isOK();
+  }
+
+  public Rotation2d getTurningEncoderAngle() {
+    return getModuleAngle();
+  }
+
+  private Rotation2d getModuleAngle() {
+    double moduleRadians =
+        Rotation2d.fromRotations(m_turningMotor.getPosition().getValueAsDouble()).getRadians()
+            - m_chassisAngularOffset;
+    return Rotation2d.fromRadians(normalizeRadians0To2Pi(moduleRadians));
+  }
+
+  private double getDriveVelocityMetersPerSecond() {
+    return m_drivingMotor.getVelocity().getValueAsDouble() * kWheelCircumferenceMeters;
+  }
+
+  private static void reportConfig(int canId, com.ctre.phoenix6.StatusCode status) {
+    if (!status.isOK()) {
+      DriverStation.reportError("TalonFX " + canId + " config failed: " + status, false);
+    }
   }
 }

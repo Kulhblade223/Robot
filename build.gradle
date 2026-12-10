@@ -105,3 +105,25 @@ wpi.java.configureTestTasks(test)
 tasks.withType(JavaCompile) {
     options.compilerArgs.add '-XDstringConcat=inline'
 }
+
+// VS Code keeps saving Robot.java with a UTF-8 BOM, which javac rejects.
+tasks.register('stripBom') {
+    doLast {
+        fileTree('src/main/java') {
+            include '**/*.java'
+        }.each { javaFile ->
+            def bytes = javaFile.bytes
+            if (bytes.length >= 3
+                    && (bytes[0] & 0xFF) == 0xEF
+                    && (bytes[1] & 0xFF) == 0xBB
+                    && (bytes[2] & 0xFF) == 0xBF) {
+                javaFile.bytes = Arrays.copyOfRange(bytes, 3, bytes.length)
+                logger.lifecycle("Stripped UTF-8 BOM from ${javaFile}")
+            }
+        }
+    }
+}
+
+tasks.named('compileJava') {
+    dependsOn 'stripBom'
+}
