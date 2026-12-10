@@ -41,6 +41,15 @@ public final class Constants {
     public static final int kFrontRightTurningCanId = 14;
     public static final int kRearRightTurningCanId = 16;
 
+    // 5. CANcoder absolute encoder CAN IDs
+    public static final int kFrontLeftCanCoderCanId = 0;
+    public static final int kFrontRightCanCoderCanId = 3;
+    public static final int kRearLeftCanCoderCanId = 1;
+    public static final int kRearRightCanCoderCanId = 2;
+
+    // 6. Gyro CAN ID
+  public static final int kPigeonCanId = 0;
+
     public static final boolean kGyroReversed = false;
   }
 

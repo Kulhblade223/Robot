@@ -44,6 +44,11 @@ public class MAXSwerveModule {
   // Steering gear ratio: 9424.0 / 203.0 (~46.42:1) for MAXSwerve, or 150.0 / 7.0 (~21.43:1) for SDS MK4i
   private static final double kTurningMotorReduction = 9424.0 / 203.0;
 
+  private static double normalizeRadians0To2Pi(double radians) {
+    double wrapped = radians % (2.0 * Math.PI);
+    return wrapped < 0.0 ? wrapped + (2.0 * Math.PI) : wrapped;
+  }
+
   /**
    * Constructs a SwerveModule using REV SPARK MAX controllers and a CTRE CANcoder.
    */
@@ -111,12 +116,17 @@ public class MAXSwerveModule {
   /** Reads the absolute angle from the CTRE CANcoder in radians. */
   public Rotation2d getCanCoderAngle() {
     double rotations = m_canCoder.getAbsolutePosition().getValueAsDouble();
-    return Rotation2d.fromRotations(rotations);
+    return Rotation2d.fromRadians(normalizeRadians0To2Pi(Rotation2d.fromRotations(rotations).getRadians()));
   }
 
   /** Syncs the turning motor's internal encoder with the CANcoder. */
   public void resetToAbsolute() {
-    m_turningMotorEncoder.setPosition(getCanCoderAngle().getRadians());
+    m_turningMotorEncoder.setPosition(normalizeRadians0To2Pi(getCanCoderAngle().getRadians()));
+  }
+
+  /** Public startup sync hook for robot init / mode transitions. */
+  public void syncTurningEncoderToAbsolute() {
+    resetToAbsolute();
   }
 
   /** Returns the current state of the module. */
