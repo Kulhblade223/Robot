@@ -25,14 +25,30 @@ public class Robot extends TimedRobot
   // ========== Swerve Modules ==========
   // Each MAXSwerveModule creates its own SparkMax motors and CANcoder internally
   // Constructor: MAXSwerveModule(drivingCANId, turningCANId, cancoderCANId, chassisAngularOffset)
-  private final MAXSwerveModule m_frontLeft = new MAXSwerveModule(0, 4, 0, -Math.PI / 2);
-  private final MAXSwerveModule m_frontRight = new MAXSwerveModule(1, 6, 3, 0);
-  private final MAXSwerveModule m_backLeft = new MAXSwerveModule(2, 7, 1, Math.PI);
-  private final MAXSwerveModule m_backRight = new MAXSwerveModule(3, 5, 2, Math.PI / 2);
+  private final MAXSwerveModule m_frontLeft = new MAXSwerveModule(
+    DriveConstants.kFrontLeftDrivingCanId,
+    DriveConstants.kFrontLeftTurningCanId,
+    DriveConstants.kFrontLeftCanCoderCanId,
+    DriveConstants.kFrontLeftChassisAngularOffset);
+  private final MAXSwerveModule m_frontRight = new MAXSwerveModule(
+    DriveConstants.kFrontRightDrivingCanId,
+    DriveConstants.kFrontRightTurningCanId,
+    DriveConstants.kFrontRightCanCoderCanId,
+    DriveConstants.kFrontRightChassisAngularOffset);
+  private final MAXSwerveModule m_backLeft = new MAXSwerveModule(
+    DriveConstants.kRearLeftDrivingCanId,
+    DriveConstants.kRearLeftTurningCanId,
+    DriveConstants.kRearLeftCanCoderCanId,
+    DriveConstants.kBackLeftChassisAngularOffset);
+  private final MAXSwerveModule m_backRight = new MAXSwerveModule(
+    DriveConstants.kRearRightDrivingCanId,
+    DriveConstants.kRearRightTurningCanId,
+    DriveConstants.kRearRightCanCoderCanId,
+    DriveConstants.kBackRightChassisAngularOffset);
 
   // ========== Gyroscope ==========
   // Pigeon2 IMU mounted on CAN bus ID 0 for heading/rotation tracking
-  private final Pigeon2 m_pigeon = new Pigeon2(0);
+  private final Pigeon2 m_pigeon = new Pigeon2(DriveConstants.kPigeonCanId);
 
 
   // ========== Wheel Zeroing Constants ==========
@@ -58,6 +74,7 @@ public class Robot extends TimedRobot
   // Called once when robot starts
   @Override
   public void robotInit() {
+    zeroModulesToAbsolute();
     // Send controller info to SmartDashboard for monitoring
     SmartDashboard.putData("Xbox Controller", m_controller);
   }
@@ -102,14 +119,14 @@ public class Robot extends TimedRobot
   // Teleoperated initialization
   @Override
   public void teleopInit() {
-    // No initialization needed - MAXSwerveModule handles everything
+    zeroModulesToAbsolute();
   }
 
   // ========== Teleoperated Driving ==========
   @Override
   public void teleopPeriodic() {
     // Press START to re-zero the gyro: whichever way the robot faces now becomes "forward" on the field
-    if (m_controller.getStartButton()) {
+    if (m_controller.getStartButtonPressed()) {
       m_pigeon.setYaw(0.0);
     }
 
@@ -164,6 +181,13 @@ public class Robot extends TimedRobot
   // Test periodic
   @Override
   public void testPeriodic() {}
+
+  private void zeroModulesToAbsolute() {
+    m_frontLeft.syncTurningEncoderToAbsolute();
+    m_frontRight.syncTurningEncoderToAbsolute();
+    m_backLeft.syncTurningEncoderToAbsolute();
+    m_backRight.syncTurningEncoderToAbsolute();
+  }
 }
 
 
