@@ -37,15 +37,15 @@ public final class Constants {
     public static final int kRearRightDrivingCanId = 3;
 
     public static final int kFrontLeftTurningCanId = 4;
-    public static final int kFrontRightTurningCanId = 5;
-    public static final int kRearLeftTurningCanId = 6;
-    public static final int kRearRightTurningCanId = 7;
+    public static final int kFrontRightTurningCanId = 6;
+    public static final int kRearLeftTurningCanId = 7;
+    public static final int kRearRightTurningCanId = 5;
 
     // 5. CANcoder IDs, one per module, matched to that module's steer motor.
     public static final int kFrontLeftCanCoderCanId = 0;
-    public static final int kFrontRightCanCoderCanId = 1;
-    public static final int kRearLeftCanCoderCanId = 2;
-    public static final int kRearRightCanCoderCanId = 3;
+    public static final int kFrontRightCanCoderCanId = 3;
+    public static final int kRearLeftCanCoderCanId = 1;
+    public static final int kRearRightCanCoderCanId = 2;
 
     // 6. Gyro CAN ID
     public static final int kPigeonCanId = 10;
